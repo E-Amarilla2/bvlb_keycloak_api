@@ -1,0 +1,48 @@
+services:
+  mysql-db-api-keycloak:
+    image: mysql:8.0
+    container_name: mysql-db-api-keycloak
+    restart: ${RESTART_POLICY:-unless-stopped}
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${DB_NAME}
+      MYSQL_USER: ${DB_USER}
+      MYSQL_PASSWORD: ${DB_PASSWORD}
+      TZ: ${TIMEZONE:-America/Argentina/Buenos_Aires}
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./db_init:/docker-entrypoint-initdb.d
+    command: --default-authentication-plugin=mysql_native_password --bind-address=0.0.0.0 --skip-name-resolve
+    networks:
+      - bvlb_keycloak_api_network
+    expose:
+      - "3306"
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      timeout: 20s
+      retries: 10
+      start_period: 40s
+      interval: 10s
+
+  api:
+    build: .
+    container_name: bvlb_keycloak_api
+    restart: unless-stopped
+    expose:
+      - "8000"
+    env_file:
+      - .env
+    volumes:
+      - ${AWS_CREDENTIALS_PATH:-/home/ec2-user/.aws}:/root/.aws:ro
+    networks:
+      - bvlb_keycloak_api_network
+    depends_on:
+      mysql-db-api-keycloak:
+        condition: service_healthy
+
+networks:
+  bvlb_keycloak_api_network:
+    external: true
+
+volumes:
+  mysql_data:

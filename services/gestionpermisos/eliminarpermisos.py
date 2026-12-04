@@ -1,0 +1,43 @@
+import httpx
+
+from services.funcioneskeycloak.get_admin_base_url import get_admin_base_url
+from services.funcioneskeycloak.get_admin_token import get_admin_token
+
+async def eliminar_permiso(permiso_nombre: str):
+    """
+    Elimina un permiso de Keycloak.
+    """
+    
+    try:
+        token = await get_admin_token()
+        
+        headers = {
+            "Authorization": f"Bearer {token}"
+        }
+        
+        # Obtener el rol (permiso) de Keycloak
+        permiso_url = f"{get_admin_base_url()}/roles/{permiso_nombre}"
+        
+        async with httpx.AsyncClient() as client:
+            response = await client.get(
+                permiso_url,
+                headers=headers
+            )
+            
+            response.raise_for_status()
+            
+            # Eliminar el rol
+            delete_response = await client.delete(
+                permiso_url,
+                headers=headers
+            )
+            
+            delete_response.raise_for_status()
+        
+        return {"detail": f"Permiso '{permiso_nombre}' eliminado exitosamente"}
+    
+    except Exception as e:
+        error_str = str(e)
+        if "404" in error_str or "not found" in error_str.lower():
+            raise Exception(f"El permiso '{permiso_nombre}' no existe.")
+        raise Exception(f"Error al eliminar permiso: {error_str}")
