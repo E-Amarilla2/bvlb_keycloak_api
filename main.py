@@ -78,8 +78,7 @@ db.Base.metadata.create_all(bind=db.engine)
 
 app = FastAPI(
     title=settings.APP_NAME,
-    version="1.0.0",
-    disable_telemetry=True
+    version="1.0.0"
 )
 
 app.include_router(detalles.router)

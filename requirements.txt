@@ -1,5 +1,5 @@
-fastapi
-uvicorn[standard]
+fastapi==0.104.1
+uvicorn[standard]==0.24.0
 python-jose[cryptography]
 httpx
 pydantic-settings
@@ -8,4 +8,3 @@ mysql-connector-python
 python-dotenv
 sqlalchemy
 pymysql
-pydantic
