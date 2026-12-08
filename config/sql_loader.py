@@ -45,13 +45,14 @@ def tabla_tiene_registros(tabla: str) -> bool:
 
 
 def cargar_datos_iniciales() -> None:
-    """Carga los inserts iniciales. Se omite si la tabla usuarios ya tiene datos."""
-    if tabla_tiene_registros("usuarios"):
-        print("Carga inicial omitida: la tabla usuarios ya tiene datos.")
+    """Carga los inserts iniciales. Se omite si la tabla modulos ya tiene datos."""
+    if tabla_tiene_registros("modulos"):
+        print("Carga inicial omitida: la tabla modulos ya tiene datos.")
         return
 
     archivos = [
-        #os.path.join(SQL_DIR, "ejemplo.sql")
+        os.path.join(SQL_DIR, "insert_modulos.sql"),
+        os.path.join(SQL_DIR, "insert_submodulos.sql")
     ]
 
     for ruta in archivos:
