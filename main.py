@@ -38,19 +38,12 @@ from routers.permisos import eliminarmodulos
 from routers.permisos import eliminarsubmodulos
 from routers.permisos import eliminarpermisos
 
-from routers.produccion import detallesusuariosproduccion
-from routers.produccion import crearusuarioproduccion
-from routers.produccion import listausuariosproduccion
-from routers.produccion import editarusuarioproduccion
-from routers.produccion import asignargrupoproduccion
-from routers.produccion import eliminarusuarioproduccion
-
-from routers.rrhh import asignargruporrhh
-from routers.rrhh import crearusuariorrhh
-from routers.rrhh import detallesusuariosrrhh
-from routers.rrhh import editarusuariorrhh
-from routers.rrhh import eliminarusuariorrhh
-from routers.rrhh import listausuariosrrhh
+from routers.gestiongeneral import listausuariosgestiongeneral
+from routers.gestiongeneral import eliminarusuariogestiongeneral
+from routers.gestiongeneral import asignargrupogestiongeneral
+from routers.gestiongeneral import editarusuariogestiongeneral
+from routers.gestiongeneral import detallesusuariogestiongeneral
+from routers.gestiongeneral import crearusuariogestiongeneral
 
 from sqlalchemy import create_engine, text 
 from urllib.parse import quote_plus
@@ -84,23 +77,6 @@ app = FastAPI(
 app.include_router(detalles.router)
 app.include_router(gestionpersonal.router)
 
-
-app.include_router(detallesusuariosproduccion.router)
-app.include_router(listausuariosproduccion.router)
-app.include_router(crearusuarioproduccion.router)
-app.include_router(asignargrupoproduccion.router)
-app.include_router(eliminarusuarioproduccion.router)
-app.include_router(editarusuarioproduccion.router)
-
-
-app.include_router(detallesusuariosrrhh.router)
-app.include_router(listausuariosrrhh.router)
-app.include_router(crearusuariorrhh.router)
-app.include_router(asignargruporrhh.router)
-app.include_router(eliminarusuariorrhh.router)
-app.include_router(editarusuariorrhh.router)
-
-
 app.include_router(usuarios.router)
 app.include_router(estadousuarios.router)
 app.include_router(editarusuario.router)
@@ -109,6 +85,12 @@ app.include_router(listausuarios.router)
 app.include_router(detalleusuario.router)
 app.include_router(eliminarusuario.router)
 
+app.include_router(listausuariosgestiongeneral.router)
+app.include_router(eliminarusuariogestiongeneral.router)
+app.include_router(asignargrupogestiongeneral.router)
+app.include_router(editarusuariogestiongeneral.router)
+app.include_router(detallesusuariogestiongeneral.router)
+app.include_router(crearusuariogestiongeneral.router)
 
 app.include_router(modulospersonales.router)
 app.include_router(submodulospersonales.router)

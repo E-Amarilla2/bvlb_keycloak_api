@@ -6,10 +6,10 @@ from services.funcioneskeycloak.get_admin_token import get_admin_token
 
 async def eliminar_usuario(user_id: str):
     """
-    Elimina los grupos de producción del usuario en Keycloak.
+    Elimina los grupos de gestión general del usuario en Keycloak.
     """
     
-    GRUPOS_PERMITIDOS = {"GRUPO_ENCARGADOS_PRODUCCION", "GRUPO_OPERARIOS_PRODUCCION"}
+    GRUPOS_PERMITIDOS = {"GRUPO_BOMBEROS_GESTION"}
     
     try:
         token = await get_admin_token()
@@ -39,7 +39,7 @@ async def eliminar_usuario(user_id: str):
         
         return {
             "success": True,
-            "detail": "Grupos de producción eliminados correctamente del usuario",
+            "detail": "Grupos de gestión general eliminados correctamente del usuario",
             "user_id": user_id
         }
     

@@ -1,40 +1,47 @@
-from fastapi import APIRouter, HTTPException, Depends
+from fastapi import APIRouter, HTTPException, Depends, UploadFile, File, Form
+from typing import Optional
 
-from schemas.userrrhh import CreateUserRRHHRequest
+from schemas.usersgestiongeneral import CreateUserGestionGeneralRequest
 
 from services.funcioneskeycloak.get_user import get_user
 
-from services.gestionrrhh.crearusuario import crear_usuario
+from services.gestiongeneral.crearusuario import crear_usuario
 
 from security.permissions import require_role
 from schemas.authenticated_user import AuthenticatedUser
 from security.dependencies import get_current_user
 
 router = APIRouter(
-    prefix="/usuarios-rrhh",
-    tags=["RRHH"]
+    prefix="/usuarios-gestion-general",
+    tags=["Gestion General"]
 )
 
 @router.post(
     "/crear",
-    dependencies=[Depends(require_role("PERMISO_CREAR_USUARIOS_RRHH"))]
+    dependencies=[Depends(require_role("PERMISO_CREAR_USUARIOS_GESTION_GENERAL"))]
 )
 async def create_new_user(
-    data: CreateUserRRHHRequest
+    email: str = Form(...),
+    nombre: str = Form(...),
+    apellido: str = Form(...),
+    dni: Optional[int] = Form(None),
+    legajo: Optional[int] = Form(None),
+    grupo: Optional[str] = Form(None),
+    archivo_imagen: Optional[UploadFile] = File(None)
 ):
 
     try:
         resultado = await crear_usuario(
-            username=data.email,
-            email=data.email,
-            first_name=data.nombre,
-            last_name=data.apellido,
-            password=data.password,
+            username=email,
+            email=email,
+            first_name=nombre,
+            last_name=apellido,
+            password="12345678",
             habilitado=True,
-            dni=data.dni,
-            legajo=data.legajo,
-            grupo=data.grupo,
-            limite_adelanto=data.limite_adelanto
+            dni=dni,
+            legajo=legajo,
+            grupo=grupo,
+            archivo_imagen=archivo_imagen
         )
 
         return resultado

@@ -1,12 +1,17 @@
 import httpx
 from typing import Optional
+from fastapi import UploadFile
+import logging
 
 from services.funcioneskeycloak.get_admin_base_url import get_admin_base_url
 from services.funcioneskeycloak.get_admin_token import get_admin_token
 from services.funcioneskeycloak.get_user import get_user
+from services.gestiongeneral.manejar_imagen import reemplazar_imagen
 
 from config.db import SessionLocal
 from models.usuarios import Usuarios
+
+logger = logging.getLogger(__name__)
 
 async def editar_usuario(
     user_id: str,
@@ -15,11 +20,12 @@ async def editar_usuario(
     apellido: Optional[str] = None,
     legajo: Optional[int] = None,
     dni: Optional[int] = None,
-    grupo: Optional[str] = None
+    grupo: Optional[str] = None,
+    archivo_imagen: Optional[UploadFile] = None
 ):
     
     if grupo is not None:
-        GRUPOS_PERMITIDOS = {"GRUPO_ENCARGADOS_PRODUCCION", "GRUPO_OPERARIOS_PRODUCCION"}
+        GRUPOS_PERMITIDOS = {"GRUPO_BOMBEROS_GESTION"}
         
         if grupo not in GRUPOS_PERMITIDOS:
             raise Exception(f"El grupo '{grupo}' no es permitido. Solo se permiten: {', '.join(GRUPOS_PERMITIDOS)}")
@@ -76,7 +82,7 @@ async def editar_usuario(
             response.raise_for_status()
     
     if grupo is not None:
-        GRUPOS_PERMITIDOS = {"GRUPO_ENCARGADOS_PRODUCCION", "GRUPO_OPERARIOS_PRODUCCION"}
+        GRUPOS_PERMITIDOS = {"GRUPO_BOMBEROS_GESTION"}
         
         all_grupos_url = f"{get_admin_base_url()}/groups"
         
@@ -127,7 +133,23 @@ async def editar_usuario(
             )
             join_response.raise_for_status()
     
-    if legajo is not None or dni is not None:
+    nombre_archivo_nueva_imagen = None
+    if archivo_imagen is not None:
+        try:
+            logger.debug(f"Obteniendo información de usuario para reemplazar imagen - Usuario: {user_id}")
+            db = SessionLocal()
+            usuario_db = db.query(Usuarios).filter(Usuarios.id == user_id).first()
+            nombre_archivo_anterior = usuario_db.nombre_archivo if usuario_db else None
+            db.close()
+            
+            logger.debug(f"Reemplazando imagen - Usuario: {user_id}, Archivo anterior: {nombre_archivo_anterior}")
+            nombre_archivo_nueva_imagen = await reemplazar_imagen(archivo_imagen, nombre_archivo_anterior, user_id)
+            logger.info(f"Imagen reemplazada - Usuario: {user_id}, Archivo: {nombre_archivo_nueva_imagen}")
+        except Exception as e:
+            logger.error(f"Error al reemplazar imagen - Usuario: {user_id}, Error: {str(e)}", exc_info=True)
+            raise Exception(f"Error al reemplazar imagen: {str(e)}")
+    
+    if legajo is not None or dni is not None or nombre_archivo_nueva_imagen is not None:
         try:
             db = SessionLocal()
             usuario_db = db.query(Usuarios).filter(Usuarios.id == user_id).first()
@@ -137,11 +159,16 @@ async def editar_usuario(
                     usuario_db.legajo = legajo
                 if dni is not None:
                     usuario_db.dni = dni
+                if nombre_archivo_nueva_imagen is not None:
+                    usuario_db.nombre_archivo = nombre_archivo_nueva_imagen
                 
                 db.commit()
             
             db.close()
+            logger.info(f"Datos actualizados en BD - Usuario: {user_id}")
         except Exception as e:
+            db.close()
+            logger.error(f"Error al actualizar datos en base de datos - Usuario: {user_id}, Error: {str(e)}", exc_info=True)
             raise Exception(f"Error al actualizar datos en base de datos: {str(e)}")
     
     return {

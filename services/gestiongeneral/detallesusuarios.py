@@ -6,24 +6,24 @@ from services.funcioneskeycloak.get_admin_token import get_admin_token
 from config.db import SessionLocal
 from models.usuarios import Usuarios
 
-def obtener_legajo_usuario(user_id: str):
+def obtener_campo_usuario(user_id: str, campo: str):
     """
-    Obtiene el legajo del usuario desde la base de datos.
+    Obtiene un campo específico del usuario desde la base de datos.
     """
-    legajo = None
+    valor = None
     
     try:
         db = SessionLocal()
         usuario_db = db.query(Usuarios).filter(Usuarios.id == user_id).first()
         db.close()
         
-        if usuario_db and usuario_db.legajo is not None:
-            legajo = usuario_db.legajo
+        if usuario_db:
+            valor = getattr(usuario_db, campo, None)
     
     except Exception:
         pass
     
-    return legajo
+    return valor
 
 async def obtener_grupos_usuario(client: httpx.AsyncClient, user_id: str, headers: dict):
     """
@@ -51,7 +51,7 @@ async def obtener_lista_usuarios(filtro: str = None):
     Obtiene la lista de usuarios de Keycloak con filtro.
     """
     
-    GRUPOS_PERMITIDOS = {"GRUPO_ENCARGADOS_RRHH", "GRUPO_EMPLEADOS"}
+    GRUPOS_PERMITIDOS = {"GRUPO_BOMBEROS_GESTION"}
     
     try:
         token = await get_admin_token()
@@ -106,15 +106,17 @@ async def obtener_lista_usuarios(filtro: str = None):
             
             grupo_del_usuario = next(iter(grupos_interseccion))
             
-            legajo = obtener_legajo_usuario(usuario.get("id"))
+            # Obtener legajo y nombre_archivo desde la base de datos
+            legajo = obtener_campo_usuario(usuario.get("id"), "legajo")
+            nombre_archivo = obtener_campo_usuario(usuario.get("id"), "nombre_archivo")
             
             usuario_procesado = {
                 "id": usuario.get("id"),
                 "nombre": usuario.get("firstName"),
                 "apellido": usuario.get("lastName"),
-                "correo": usuario.get("email"),
                 "grupo": grupo_del_usuario,
-                "legajo": legajo
+                "legajo": legajo,
+                "nombre_archivo": nombre_archivo
             }
             
             usuarios_procesados.append(usuario_procesado)
@@ -125,3 +127,60 @@ async def obtener_lista_usuarios(filtro: str = None):
         raise Exception(f"Error al conectar con Keycloak: {str(e)}")
     except Exception as e:
         raise Exception(f"Error al obtener lista de usuarios: {str(e)}")
+
+async def obtener_detalle_usuario(user_id: str):
+    """
+    Obtiene los detalles de un usuario específico de gestión general.
+    Combina datos de Keycloak (email, nombre, apellido) con datos de la BD (DNI, nombre_archivo).
+    """
+    
+    GRUPOS_PERMITIDOS = {"GRUPO_BOMBEROS_GESTION"}
+    
+    try:
+        token = await get_admin_token()
+        
+        headers = {
+            "Authorization": f"Bearer {token}"
+        }
+        
+        url = f"{get_admin_base_url()}/users/{user_id}"
+        
+        async with httpx.AsyncClient() as client:
+            response = await client.get(
+                url,
+                headers=headers
+            )
+            
+            response.raise_for_status()
+            usuario = response.json()
+        
+        async with httpx.AsyncClient() as client:
+            grupos = await obtener_grupos_usuario(client, user_id, headers)
+        
+        nombres_grupos = {g["nombre"] for g in grupos}
+        grupos_interseccion = nombres_grupos.intersection(GRUPOS_PERMITIDOS)
+        
+        if not grupos_interseccion:
+            raise Exception("El usuario no pertenece a los grupos de gestión general permitidos")
+        
+        grupo_del_usuario = next(iter(grupos_interseccion))
+        
+        dni = obtener_campo_usuario(user_id, "dni")
+        nombre_archivo = obtener_campo_usuario(user_id, "nombre_archivo")
+        
+        usuario_detalle = {
+            "id": usuario.get("id"),
+            "nombre": usuario.get("firstName"),
+            "apellido": usuario.get("lastName"),
+            "email": usuario.get("email"),
+            "grupo": grupo_del_usuario,
+            "dni": dni,
+            "nombre_archivo": nombre_archivo
+        }
+        
+        return usuario_detalle
+    
+    except httpx.HTTPError as e:
+        raise Exception(f"Error al conectar con Keycloak: {str(e)}")
+    except Exception as e:
+        raise Exception(f"Error al obtener detalle del usuario: {str(e)}")

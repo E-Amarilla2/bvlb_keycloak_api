@@ -8,4 +8,4 @@ class Usuarios(Base):
     id = Column(String(255), primary_key=True, nullable=False)
     legajo = Column(Integer, nullable=True, unique=True)
     dni = Column(Integer, nullable=True, unique=True)
-    limite_adelanto = Column(Integer, nullable=True, unique=True)
+    nombre_archivo = Column(String(255), nullable=True)

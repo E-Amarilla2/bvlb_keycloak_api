@@ -6,10 +6,10 @@ from services.funcioneskeycloak.get_admin_token import get_admin_token
 
 async def asignar_grupo(user_id: str, grupo: str):
     """
-    Asigna un grupo permitido a un usuario en Keycloak.
+    Asigna un grupo permitido a un usuario en Keycloak para gestión general.
     """
     
-    GRUPOS_PERMITIDOS = {"GRUPO_ENCARGADOS_RRHH", "GRUPO_EMPLEADOS"}
+    GRUPOS_PERMITIDOS = {"GRUPO_BOMBEROS_GESTION"}
     
     if grupo not in GRUPOS_PERMITIDOS:
         raise Exception(f"El grupo '{grupo}' no es permitido. Solo se permiten: {', '.join(GRUPOS_PERMITIDOS)}")

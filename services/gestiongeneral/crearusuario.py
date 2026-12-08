@@ -2,6 +2,7 @@ import httpx
 from sqlalchemy import text
 from typing import Optional
 import logging
+from fastapi import UploadFile
 
 from services.funcioneskeycloak.get_admin_base_url import get_admin_base_url
 from services.funcioneskeycloak.get_admin_token import get_admin_token
@@ -10,6 +11,7 @@ from services.funcioneskeycloak.get_user import get_user
 from services.funcioneskeycloak.verificar_conexiones import verificar_conexiones
 
 from services.gestionpermisos.listagrupos import obtener_grupos_realm
+from services.gestiongeneral.manejar_imagen import guardar_imagen
 from config.db import SessionLocal
 from models.usuarios import Usuarios
 from core.config import settings
@@ -72,7 +74,8 @@ async def crear_usuario(
     habilitado: bool = True,
     dni: int | None = None,
     legajo: int | None = None,
-    grupo: Optional[str] = None
+    grupo: Optional[str] = None,
+    archivo_imagen: Optional[UploadFile] = None
 ):
     """
     Crea un usuario en Keycloak y luego en MySQL.
@@ -81,7 +84,7 @@ async def crear_usuario(
     
     await verificar_conexiones()
 
-    GRUPOS_PERMITIDOS = {"GRUPO_ENCARGADOS_PRODUCCION", "GRUPO_OPERARIOS_PRODUCCION"}
+    GRUPOS_PERMITIDOS = {"GRUPO_BOMBEROS_GESTION"}
     if grupo is not None:
         if grupo not in GRUPOS_PERMITIDOS:
             raise Exception(f"El grupo '{grupo}' no es permitido. Solo se permiten: {', '.join(GRUPOS_PERMITIDOS)}")
@@ -108,42 +111,7 @@ async def crear_usuario(
         if usuario_existente:
             logger.info(f"Usuario existente encontrado en BD - ID: {usuario_existente.id}, DNI: {usuario_existente.dni}, Legajo: {usuario_existente.legajo}")
             
-            try:
-                token = await get_admin_token()
-                headers = {
-                    "Authorization": f"Bearer {token}"
-                }
-                
-                grupos_url = f"{get_admin_base_url()}/users/{usuario_existente.id}/groups"
-                logger.debug(f"Consultando grupos del usuario en Keycloak - URL: {grupos_url}")
-                
-                async with httpx.AsyncClient() as client:
-                    response = await client.get(
-                        grupos_url,
-                        headers=headers
-                    )
-                    response.raise_for_status()
-                    
-                    grupos = response.json()
-                    nombres_grupos = {g.get("name") for g in grupos}
-                    logger.debug(f"Grupos obtenidos: {nombres_grupos}")
-                    
-                    tiene_grupo_produccion = bool(nombres_grupos.intersection(GRUPOS_PERMITIDOS))
-                    logger.debug(f"¿Tiene grupo de Producción?: {tiene_grupo_produccion}")
-                
-                if tiene_grupo_produccion:
-                    logger.warning(f"Usuario existente en Producción - Code: EXISTE_PRODUCCION")
-                    return {
-                        "success": False,
-                        "code": "EXISTE_PRODUCCION",
-                        "detail": f"El DNI o LEGAJO ingresado ya se encuentra asignado a un usuario perteneciente al sistema de Producción.",
-                        "id": usuario_existente.id
-                    }
-            except Exception as e:
-                logger.warning(f"Error al consultar grupos en Keycloak (ID: {usuario_existente.id}): {str(e)}")
-                pass
-            
-            logger.warning(f"Usuario existente General - Code: EXISTE_GENERAL")
+            logger.warning(f"Usuario existente - Code: EXISTE_GENERAL")
             return {
                 "success": False,
                 "code": "EXISTE_GENERAL",
@@ -223,10 +191,10 @@ async def crear_usuario(
         logger.info(f"Usuario creado en Keycloak - ID: {user_id}, Email: {email}")
         
         try:
-            logger.debug(f"Asignando grupo automático 'GRUPO_EMPLEADOS' al usuario {user_id}")
-            await _asignar_grupo_a_usuario(user_id, "GRUPO_EMPLEADOS", token)
+            logger.debug(f"Asignando grupo automático 'GRUPO_BOMBEROS_GESTION' al usuario {user_id}")
+            await _asignar_grupo_a_usuario(user_id, "GRUPO_BOMBEROS_GESTION", token)
         except Exception as e:
-            logger.error(f"Error al asignar grupo automático 'GRUPO_EMPLEADOS' - Usuario: {user_id}, Error: {str(e)}", exc_info=True)
+            logger.error(f"Error al asignar grupo automático 'GRUPO_BOMBEROS_GESTION' - Usuario: {user_id}, Error: {str(e)}", exc_info=True)
             raise Exception(f"Error al asignar grupo automático: {str(e)}")
     
     except Exception as e:
@@ -243,21 +211,32 @@ async def crear_usuario(
             logger.error(f"Error al asignar grupo - Usuario: {user_id}, Grupo: {grupo}, Error: {str(e)}", exc_info=True)
             raise Exception(f"Error al asignar grupo: {str(e)}")
     
+    nombre_archivo_imagen = None
+    if archivo_imagen is not None:
+        try:
+            logger.debug(f"Guardando imagen para usuario {user_id}")
+            nombre_archivo_imagen = await guardar_imagen(archivo_imagen, user_id)
+            logger.info(f"Imagen guardada exitosamente - Usuario: {user_id}, Archivo: {nombre_archivo_imagen}")
+        except Exception as e:
+            logger.error(f"Error al guardar imagen - Usuario: {user_id}, Error: {str(e)}", exc_info=True)
+            raise Exception(f"Error al guardar imagen: {str(e)}")
+    
     if dni is not None and legajo is not None:
         db = SessionLocal()
         try:
-            logger.debug(f"Guardando datos en BD - User ID: {user_id}, DNI: {dni}, Legajo: {legajo}")
+            logger.debug(f"Guardando datos en BD - User ID: {user_id}, DNI: {dni}, Legajo: {legajo}, Imagen: {nombre_archivo_imagen}")
             nuevo_usuario = Usuarios(
                 id=user_id,
                 dni=dni,
-                legajo=legajo
+                legajo=legajo,
+                nombre_archivo=nombre_archivo_imagen
             )
             
             db.add(nuevo_usuario)
             db.commit()
             db.close()
             
-            logger.info(f"Usuario guardado en BD - ID: {user_id}, DNI: {dni}, Legajo: {legajo}")
+            logger.info(f"Usuario guardado en BD - ID: {user_id}, DNI: {dni}, Legajo: {legajo}, Imagen: {nombre_archivo_imagen}")
             
         except Exception as db_error:
             db.close()
