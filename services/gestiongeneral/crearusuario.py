@@ -247,5 +247,8 @@ async def crear_usuario(
 
     return {
         "success": True,
-        "detail": "Creación correcta"
+        "detail": "Creación correcta",
+        "user_id": user_id,
+        "nombre": first_name,
+        "apellido": last_name
     }
