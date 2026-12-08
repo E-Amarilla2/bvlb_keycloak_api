@@ -166,6 +166,7 @@ async def obtener_detalle_usuario(user_id: str):
         grupo_del_usuario = next(iter(grupos_interseccion))
         
         dni = obtener_campo_usuario(user_id, "dni")
+        legajo = obtener_campo_usuario(user_id, "legajo")
         nombre_archivo = obtener_campo_usuario(user_id, "nombre_archivo")
         
         usuario_detalle = {
@@ -175,6 +176,7 @@ async def obtener_detalle_usuario(user_id: str):
             "email": usuario.get("email"),
             "grupo": grupo_del_usuario,
             "dni": dni,
+            "legajo": legajo,
             "nombre_archivo": nombre_archivo
         }
         
